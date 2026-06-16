@@ -246,7 +246,7 @@ receive() {
 # Show, grouped by tracked submodule (vivi-gstreamer, schemas, vivi-box), every
 # place it appears across my repos with the repo, path and branch@hash - so it's
 # easy to confirm all repos point at the same commit. Starts with a repo summary.
-# No args -> my three working repos. Pass repo paths to override.
+# No args -> my working repos. Pass repo paths to override.
 #   submodule-branches
 #   submodule-branches /path/to/repo ...
 submodule-branches() {
@@ -258,6 +258,7 @@ submodule-branches() {
       /home/rob/dev/cloud_for_migrations/vivi-local-cloud/vivi-anywhere
       /home/rob/dev/vivi-receiver
       /home/rob/dev/vivi-box
+      /home/rob/dev/cloud_for_migrations/vivi-local-cloud/vivi-service-box
     )
   fi
   local tokens=(vivi-gstreamer schemas vivi-box)
@@ -269,9 +270,9 @@ submodule-branches() {
     reponame=${repo:t}
     rb=$(git -C "$repo" symbolic-ref --short -q HEAD || echo "(detached)")
     rh=$(git -C "$repo" rev-parse --short HEAD 2>/dev/null)
-    printf "  %-14s %s @ %s\n" "$reponame" "$rb" "$rh"
+    printf "  %-16s %s @ %s\n" "$reponame" "$rb" "$rh"
     out=$(SMB_FILTER="${tokens[*]}" git -C "$repo" submodule foreach --recursive --quiet '
-      case "$displaypath" in receiver/*) exit 0 ;; esac  # skip receiver nested inside vivi-box
+      case "$displaypath" in receiver/*|*/receiver/*) exit 0 ;; esac  # skip the receiver nested in vivi-box
       name=${displaypath##*/}
       for tok in $SMB_FILTER; do
         case "$name" in
@@ -295,7 +296,7 @@ submodule-branches() {
     for line in "${rows[@]}"; do
       IFS='|' read -r tok rrepo rpath rbh <<< "$line"
       if [[ $tok == "$t" ]]; then
-        printf "  %-14s %-52s %s\n" "$rrepo" "$rpath" "$rbh"
+        printf "  %-16s %-46s %s\n" "$rrepo" "$rpath" "$rbh"
         found=1
       fi
     done
