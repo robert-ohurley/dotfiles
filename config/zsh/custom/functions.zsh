@@ -243,12 +243,12 @@ receive() {
     && adb shell monkey -p io.vivi.receiver.supervisor 1
 }
 
-# Print the branch (or detached SHA) of every submodule, recursively.
+# Print the branch (or "detached") and short commit hash of every submodule, recursively.
 # Usage: submodule-branches [dir]   (defaults to current dir)
 submodule-branches() {
   local dir="${1:-.}"
   git -C "$dir" submodule foreach --recursive --quiet '
-    branch=$(git symbolic-ref --short -q HEAD || echo "(detached @ $(git rev-parse --short HEAD))")
-    printf "%-55s %s\n" "$displaypath" "$branch"
+    branch=$(git symbolic-ref --short -q HEAD || echo "(detached)")
+    printf "%-55s %-30s %s\n" "$displaypath" "$branch" "$(git rev-parse --short HEAD)"
   '
 }
