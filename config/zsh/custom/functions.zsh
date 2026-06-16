@@ -243,14 +243,15 @@ receive() {
     && adb shell monkey -p io.vivi.receiver.supervisor 1
 }
 
-# For each repo, print its own branch + short hash, then the branch/hash of the
-# submodules I track (vivi-gstreamer, schemas, vivi-box), recursively.
+# Show, grouped by tracked submodule (vivi-gstreamer, schemas, vivi-box), every
+# place it appears across my repos with the repo, path and branch@hash - so it's
+# easy to confirm all repos point at the same commit. Starts with a repo summary.
 # No args -> my three working repos. Pass repo paths to override.
 #   submodule-branches
 #   submodule-branches /path/to/repo ...
 submodule-branches() {
   local repos
-  if [[ $# -gt 0 ]]; then
+  if (( $# )); then
     repos=("$@")
   else
     repos=(
@@ -259,20 +260,44 @@ submodule-branches() {
       /home/rob/dev/vivi-box
     )
   fi
-  local repo
+  local tokens=(vivi-gstreamer schemas vivi-box)
+  local -a rows
+  local repo reponame t line out rb rh
+
+  print -- "### repos ###"
   for repo in "${repos[@]}"; do
-    local rb=$(git -C "$repo" symbolic-ref --short -q HEAD || echo "(detached)")
-    printf "\n== %s  [%s %s] ==\n" "${repo:t}" "$rb" "$(git -C "$repo" rev-parse --short HEAD 2>/dev/null)"
-    SMB_FILTER="vivi-gstreamer schemas vivi-box" git -C "$repo" submodule foreach --recursive --quiet '
+    reponame=${repo:t}
+    rb=$(git -C "$repo" symbolic-ref --short -q HEAD || echo "(detached)")
+    rh=$(git -C "$repo" rev-parse --short HEAD 2>/dev/null)
+    printf "  %-14s %s @ %s\n" "$reponame" "$rb" "$rh"
+    out=$(SMB_FILTER="${tokens[*]}" git -C "$repo" submodule foreach --recursive --quiet '
       name=${displaypath##*/}
       for tok in $SMB_FILTER; do
         case "$name" in
           *"$tok"*)
             branch=$(git symbolic-ref --short -q HEAD || echo "(detached)")
-            printf "  %-50s %-26s %s\n" "$displaypath" "$branch" "$(git rev-parse --short HEAD)"
+            printf "%s|%s|%s\n" "$tok" "$displaypath" "$branch @ $(git rev-parse --short HEAD)"
             break ;;
         esac
       done
-    '
+    ')
+    while IFS= read -r line; do
+      [[ -z $line ]] && continue
+      rows+=("${line%%|*}|$reponame|${line#*|}")
+    done <<< "$out"
+  done
+
+  local tok rrepo rpath rbh found
+  for t in $tokens; do
+    print -- "\n### $t ###"
+    found=0
+    for line in "${rows[@]}"; do
+      IFS='|' read -r tok rrepo rpath rbh <<< "$line"
+      if [[ $tok == "$t" ]]; then
+        printf "  %-14s %-52s %s\n" "$rrepo" "$rpath" "$rbh"
+        found=1
+      fi
+    done
+    (( found )) || print -- "  (none)"
   done
 }
