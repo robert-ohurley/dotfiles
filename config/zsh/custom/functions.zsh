@@ -233,3 +233,22 @@ gc() {
   fi
 }
 
+#must run from receiver root
+receive() {
+  adb shell am force-stop io.vivi.receiver.supervisor
+  adb shell am force-stop io.vivi.receiver
+
+  ./gradlew :app-canvas:assembleGoldfingerDebug \
+    && adb install -r app-canvas/build/outputs/apk/goldfinger/debug/app-canvas-goldfinger-armeabi-v7a-debug.apk \
+    && adb shell monkey -p io.vivi.receiver.supervisor 1
+}
+
+# Print the branch (or detached SHA) of every submodule, recursively.
+# Usage: submodule-branches [dir]   (defaults to current dir)
+submodule-branches() {
+  local dir="${1:-.}"
+  git -C "$dir" submodule foreach --recursive --quiet '
+    branch=$(git symbolic-ref --short -q HEAD || echo "(detached @ $(git rev-parse --short HEAD))")
+    printf "%-55s %s\n" "$displaypath" "$branch"
+  '
+}
