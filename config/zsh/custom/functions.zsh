@@ -263,13 +263,16 @@ submodule-branches() {
   for repo in "${repos[@]}"; do
     local rb=$(git -C "$repo" symbolic-ref --short -q HEAD || echo "(detached)")
     printf "\n== %s  [%s %s] ==\n" "${repo:t}" "$rb" "$(git -C "$repo" rev-parse --short HEAD 2>/dev/null)"
-    SMB_FILTER=" vivi-gstreamer schemas vivi-box " git -C "$repo" submodule foreach --recursive --quiet '
+    SMB_FILTER="vivi-gstreamer schemas vivi-box" git -C "$repo" submodule foreach --recursive --quiet '
       name=${displaypath##*/}
-      case "$SMB_FILTER" in
-        *" $name "*)
-          branch=$(git symbolic-ref --short -q HEAD || echo "(detached)")
-          printf "  %-50s %-26s %s\n" "$displaypath" "$branch" "$(git rev-parse --short HEAD)" ;;
-      esac
+      for tok in $SMB_FILTER; do
+        case "$name" in
+          *"$tok"*)
+            branch=$(git symbolic-ref --short -q HEAD || echo "(detached)")
+            printf "  %-50s %-26s %s\n" "$displaypath" "$branch" "$(git rev-parse --short HEAD)"
+            break ;;
+        esac
+      done
     '
   done
 }
