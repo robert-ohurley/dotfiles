@@ -271,6 +271,7 @@ submodule-branches() {
     rh=$(git -C "$repo" rev-parse --short HEAD 2>/dev/null)
     printf "  %-14s %s @ %s\n" "$reponame" "$rb" "$rh"
     out=$(SMB_FILTER="${tokens[*]}" git -C "$repo" submodule foreach --recursive --quiet '
+      case "$displaypath" in receiver/*) exit 0 ;; esac  # skip receiver nested inside vivi-box
       name=${displaypath##*/}
       for tok in $SMB_FILTER; do
         case "$name" in
