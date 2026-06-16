@@ -243,23 +243,33 @@ receive() {
     && adb shell monkey -p io.vivi.receiver.supervisor 1
 }
 
-# Print the branch (or "detached") and short commit hash of submodules, recursively.
-# Filters by submodule name (basename); defaults to the three I care about.
-# Usage: submodule-branches [dir] [name ...]
-#   submodule-branches                       # cwd, default names
-#   submodule-branches /path/to/repo         # given dir, default names
-#   submodule-branches . schemas vivi-box    # given dir, custom names
+# For each repo, print its own branch + short hash, then the branch/hash of the
+# submodules I track (vivi-gstreamer, schemas, vivi-box), recursively.
+# No args -> my three working repos. Pass repo paths to override.
+#   submodule-branches
+#   submodule-branches /path/to/repo ...
 submodule-branches() {
-  local dir="${1:-.}"
-  [[ $# -gt 0 ]] && shift
-  local filters=("$@")
-  (( ${#filters[@]} )) || filters=(vivi-gstreamer schemas vivi-box)
-  SMB_FILTER=" ${filters[*]} " git -C "$dir" submodule foreach --recursive --quiet '
-    name=${displaypath##*/}
-    case "$SMB_FILTER" in
-      *" $name "*)
-        branch=$(git symbolic-ref --short -q HEAD || echo "(detached)")
-        printf "%-55s %-30s %s\n" "$displaypath" "$branch" "$(git rev-parse --short HEAD)" ;;
-    esac
-  '
+  local repos
+  if [[ $# -gt 0 ]]; then
+    repos=("$@")
+  else
+    repos=(
+      /home/rob/dev/cloud_for_migrations/vivi-local-cloud/vivi-anywhere
+      /home/rob/dev/vivi-receiver
+      /home/rob/dev/vivi-box
+    )
+  fi
+  local repo
+  for repo in "${repos[@]}"; do
+    local rb=$(git -C "$repo" symbolic-ref --short -q HEAD || echo "(detached)")
+    printf "\n== %s  [%s %s] ==\n" "${repo:t}" "$rb" "$(git -C "$repo" rev-parse --short HEAD 2>/dev/null)"
+    SMB_FILTER=" vivi-gstreamer schemas vivi-box " git -C "$repo" submodule foreach --recursive --quiet '
+      name=${displaypath##*/}
+      case "$SMB_FILTER" in
+        *" $name "*)
+          branch=$(git symbolic-ref --short -q HEAD || echo "(detached)")
+          printf "  %-50s %-26s %s\n" "$displaypath" "$branch" "$(git rev-parse --short HEAD)" ;;
+      esac
+    '
+  done
 }
