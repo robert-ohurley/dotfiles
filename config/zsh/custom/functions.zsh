@@ -303,3 +303,101 @@ submodule-branches() {
     (( found )) || print -- "  (none)"
   done
 }
+
+# Report every display output and flag the failure that silently breaks hotplug:
+# a monitor that is connected but has no matching autorandr profile, so autorandr
+# applies nothing and the screen stays dark. autorandr matches on (output -> EDID),
+# so a brand-new panel -- or a known panel that the DP hub happened to enumerate
+# on a different port -- matches nothing until it has been saved.
+#   monitors              # report; names the fix when something is unmatched
+#   monitors --save NAME  # put the unmatched monitor right of the laptop, save NAME
+monitors() {
+  command -v xrandr    >/dev/null || { print -u2 "monitors: xrandr not found"; return 1; }
+  command -v autorandr >/dev/null || { print -u2 "monitors: autorandr not found"; return 1; }
+
+  local INT=eDP-1 save_as=""
+  case "${1:-}" in
+    "")     ;;
+    --save) save_as="${2:-}"
+            [[ -n $save_as ]] || { print -u2 "monitors: --save needs a profile name"; return 1; } ;;
+    *)      print -u2 "usage: monitors [--save NAME]"; return 1 ;;
+  esac
+
+  # Monitor model per output, decoded from the EDID display-name descriptor
+  # (tag 000000fc, then 13 bytes of ASCII terminated by 0x0a).
+  local -A model
+  local out hex nm tag
+  while read -r out hex; do
+    [[ -z $out || -z $hex ]] && continue
+    # Tag fc is the display-name descriptor; laptop panels often carry only the
+    # fe (alphanumeric string) one instead.
+    nm=""
+    for tag in 000000fc00 000000fe00; do
+      [[ $hex == *$tag* ]] || continue
+      nm=$(print -r -- "${hex#*$tag}" | cut -c1-26 | sed 's/../\\x&/g')
+      nm=$(printf '%b' "$nm" | head -1 | tr -c '[:print:]' ' ' | sed 's/[[:space:]]*$//')
+      [[ -n $nm ]] && break
+    done
+    model[$out]="${nm:-unknown}"
+  done < <(autorandr --fingerprint 2>/dev/null)
+
+  local detected
+  detected=$(autorandr --detected 2>/dev/null | head -1)
+  local -a profiles
+  profiles=(${(f)"$(autorandr 2>/dev/null | sed 's/ (.*//')"})
+
+  # name|state|geometry|primary|preferred-mode
+  local -a rows
+  rows=(${(f)"$(xrandr --query | awk '
+    function flush() { if (n != "") print n"|"s"|"g"|"p"|"pref }
+    /^[A-Za-z0-9-]+ (connected|disconnected)/ {
+      flush(); n=$1; s=$2; g="-"; p=""; pref="-"
+      if ($3 == "primary") p="primary"
+      for (i=3; i<=NF; i++) if ($i ~ /^[0-9]+x[0-9]+\+-?[0-9]+\+-?[0-9]+$/) { g=$i; break }
+      next
+    }
+    /^[ \t]+[0-9]+x[0-9]+/ { if (pref == "-" && $0 ~ /\+/) pref=$1; next }
+    END { flush() }')"})
+
+  local -a dark
+  local n s g p pref row
+  print -- "profile  ${detected:-none detected  <- ${#profiles} saved, none match}"
+  print --
+  for row in "${rows[@]}"; do
+    IFS='|' read -r n s g p pref <<< "$row"
+    if [[ $s == disconnected ]]; then
+      printf "  %-8s %-20s %s\n" "$n" "-" "disconnected"
+    elif [[ $g == "-" ]]; then
+      dark+=("$n")
+      printf "  %-8s %-20s %-15s%s (prefers %s)\n" "$n" "-" "CONNECTED, OFF" "${model[$n]:-?}" "$pref"
+    else
+      printf "  %-8s %-20s %-14s %s\n" "$n" "$g" "active${p:+ *}" "${model[$n]:-?}"
+    fi
+  done
+
+  (( ${#dark} )) || { print -- "\nAll connected outputs are active."; return 0; }
+
+  local ext="${dark[1]}"
+  print -- "\n$ext is connected but dark: ${model[$ext]:-unknown} matches no saved profile."
+
+  if [[ -z $save_as ]]; then
+    local suggest="docked-${${ext:l}//-/}-${${model[$ext]:l}//[^a-z0-9]/}"
+    print -- "Save one with:  monitors --save $suggest"
+    return 1
+  fi
+
+  local mode
+  mode=$(xrandr --query | awk -v o="$ext" '
+    $1==o && $2=="connected" {f=1; next} f&&/^[^ \t]/{exit} f&&/\+/{print $1; exit}')
+  [[ -n $mode ]] || { print -u2 "monitors: no preferred mode for $ext"; return 1; }
+
+  # 8bpc before saving: these links terminate in HDMI and autorandr --save
+  # captures whatever is live, so a 12bpc capture would outlive this run.
+  print -- "\nSetting $ext to $mode right of $INT at 8bpc, saving as '$save_as'..."
+  xrandr --output "$ext" --set "max bpc" 8 2>/dev/null
+  xrandr --output "$INT" --auto --pos 0x0 \
+         --output "$ext" --mode "$mode" --right-of "$INT" --primary || return 1
+  sleep 1
+  autorandr --save "$save_as" --force || return 1
+  print -- "Saved. Re-run 'monitors' to confirm."
+}
