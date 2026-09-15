@@ -378,6 +378,28 @@ monitors() {
   (( ${#dark} )) || { print -- "\nAll connected outputs are active."; return 0; }
 
   local ext="${dark[1]}"
+
+  # Two different faults land here, and they need opposite fixes. No profile
+  # matched -> the panel is unknown and wants saving. A profile DID match but
+  # the output is still dark -> the profile never got applied (systemd dropped
+  # the hotplug event) or the mode-set silently failed cold, as 4K60 does here.
+  if [[ -n $detected ]]; then
+    print -- "\n$ext is connected but dark, though profile '$detected' matches it."
+    print -- "So the profile was never applied, or its mode-set failed cold."
+    local burst
+    burst=$(systemctl show autorandr.service -p StartLimitBurst --value 2>/dev/null)
+    if [[ $burst == 1 ]]; then
+      print -- "\n  StartLimitBurst=1: a hotplug emits a burst of DRM events and"
+      print -- "  systemd drops all but the first with 'start-limit-hit', so the"
+      print -- "  settled event never lands. Reinstall the override:"
+      print -- "      config/autorandr/install-system.sh"
+    fi
+    print -- "\nBring it up now with:"
+    print -- "      autorandr --load $detected"
+    print -- "      config/autorandr/postswitch   # warm-up, workspaces, polybar"
+    return 1
+  fi
+
   print -- "\n$ext is connected but dark: ${model[$ext]:-unknown} matches no saved profile."
 
   if [[ -z $save_as ]]; then
