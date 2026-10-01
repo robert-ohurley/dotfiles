@@ -1,0 +1,17 @@
+[Unit]
+Description=Apply autorandr profile on display hotplug (no root)
+# Deliberately NOT tied to graphical-session.target: under GDM+i3 the X session
+# is not systemd-managed, so that target can stop this on a session/suspend
+# event and never restart it. default.target runs for the whole login.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=/run/user/1000/gdm/Xauthority
+ExecStart=%h/.config/autorandr/display-hotplug.sh
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target
