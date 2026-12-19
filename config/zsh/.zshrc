@@ -46,7 +46,8 @@ zstyle ':fzf-tab:complete:__zoxide_z:*' fzf-preview 'ls --color $realpath'
 # Custom
 source $HOME/.config/zsh/custom/path.zsh
 source $HOME/.config/zsh/custom/functions.zsh
-source $HOME/.config/zsh/custom/work_functions.zsh
+# Untracked, only on the work machine.
+[[ -r $HOME/.config/zsh/custom/work_functions.zsh ]] && source $HOME/.config/zsh/custom/work_functions.zsh
 source $HOME/.config/zsh/custom/config.zsh
 source $HOME/.config/zsh/custom/aliases.zsh
 source $HOME/.config/zsh/custom/android.zsh

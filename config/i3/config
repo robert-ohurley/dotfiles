@@ -30,7 +30,6 @@ exec_always --no-startup-id ~/.config/i3/startup_place.sh
 
 # === Utilities, Compositor, Wallpaper ===
 exec --no-startup-id nm-applet
-exec --no-startup-id clipman
 # Disabled: rounding caused workspace-switch lag and we don't want the
 # compositor's overhead. No transparency/rounding -> no picom.
 # exec --no-startup-id picom --config ~/.config/picom/picom.conf
