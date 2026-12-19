@@ -34,7 +34,7 @@ exec --no-startup-id clipman
 # Disabled: rounding caused workspace-switch lag and we don't want the
 # compositor's overhead. No transparency/rounding -> no picom.
 # exec --no-startup-id picom --config ~/.config/picom/picom.conf
-exec --no-startup-id feh --bg-fill "/home/rob/Pictures/Wallpapers/wallpaper.jpg"
+exec --no-startup-id sh -c 'feh --bg-fill "$HOME/Pictures/Wallpapers/wallpaper.jpg"'
 
 # === Window Focus (Vim-style) ===
 bindsym $mod+h focus left
